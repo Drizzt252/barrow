@@ -222,11 +222,12 @@ function tick(now){
  animate(hero,speed,dt,spinT>0?(.8-spinT)*20:0);
  for(const m of mobs){if((m.frozen-=dt)>0)continue;const q=m.root.position,d=q.distanceTo(P);m.body.scale.lerp(new T.Vector3(1,1,1),ease);
   let sp=0;m.wait-=dt;if(d<7.5||m.hp<(m.full=m.full||m.hp))m.on=1;if(d>18)m.on=0;
-  const crowd=!m.boss&&d<3.8&&mobs.filter(o=>o!==m&&o.on&&o.root.position.distanceTo(P)<d-.01&&o.root.position.distanceTo(P)<2.2).length>=2;
+  const crowd=!m.boss&&d<3.8&&mobs.filter(o=>o!==m&&o.on&&o.root.position.distanceTo(P)<d-.01&&o.root.position.distanceTo(P)<2.2).length>=3;
   if(m.on&&!crowd&&d>1.6&&clear(q.x,q.z,P.x,P.z)){sp=m.spd||2.8;m.face=Math.atan2(P.x-q.x,P.z-q.z);
    const x=q.x+(P.x-q.x)/d*sp*dt,z=q.z+(P.z-q.z)/d*sp*dt;
    if(!mobs.some(o=>o!==m&&Math.hypot(o.root.position.x-x,o.root.position.z-z)<.8&&o.root.position.distanceTo(P)<d)){q.x=x;q.z=z}else sp=0}
-  else if(d<=1.7&&m.wait<0&&!crowd){m.wait=1.6;m.swing=1;m.face=Math.atan2(P.x-q.x,P.z-q.z);hp-=(m.dm||1)*Math.max(1,4-arm()/12)*(window.ZD&&ZD[zone]||1)*(1-.1*rank[1])}
+   else if(m.on&&d>1.7&&clear(q.x,q.z,P.x,P.z)){const v=m.spd||2.8,s=(m.side=m.side||(Math.random()<.5?1:-1)),x=q.x-(P.z-q.z)/d*s*v*.6*dt,z=q.z+(P.x-q.x)/d*s*v*.6*dt;m.face=Math.atan2(P.x-q.x,P.z-q.z);if(free(x,z)){q.x=x;q.z=z;sp=v*.6}else m.side=-s}
+  else if(d<=1.7&&m.wait<0&&!crowd){m.wait=1.2;m.swing=1;const was0=hp;m.face=Math.atan2(P.x-q.x,P.z-q.z);hp-=(m.dm||1)*Math.max(1,4-arm()/12)*(window.ZD&&ZD[zone]||1)*(1-.1*rank[1])*1.8;floatText(P,Math.round(was0-hp),'#ff5a48')}
   if(d<28)animate(m,sp,dt,0);
  }
  for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.m.rotation.y+=dt*2;
@@ -522,14 +523,14 @@ drop=function(pos){if(Math.random()>.6)return;const n=drops.length;plainDrop(pos
  $('banner').textContent=tier+' drop!';$('banner').style.color='#'+new T.Color(d.t[1]).getHexString();clearTimeout(fade);fade=setTimeout(()=>$('banner').textContent='',1800)};
 // enemy kinds: 0 minion leaps, 1 warrior slams, 2 rogue dashes
 const kindSpawn=spawn;
-spawn=function(){kindSpawn();mobs.forEach(m=>{m.hp*=[2.5,5,3.2][m.skel%3];m.next=rnd(2,6)})};
+spawn=function(){kindSpawn();mobs.forEach(m=>{m.hp*=[2.5,5,3.2][m.skel%3];m.next=rnd(8,15)})};
 const tells=[];
 function telegraph(m){const k=m.skel%3,p=m.root.position,g=new T.Group(),mk=o=>new T.MeshBasicMaterial({color:0xff2a18,transparent:true,opacity:o,depthWrite:false,side:T.DoubleSide});
  const dur=[.8,1.3,.95][k],ang=Math.atan2(P.x-p.x,P.z-p.z),r=k===0?1.7:3.2,len=8;
  const shape=()=>k===2?new T.PlaneGeometry(1.6,len):new T.CircleGeometry(r,24);
  const base=new T.Mesh(shape(),mk(.22)),fill=new T.Mesh(shape(),mk(.4));base.rotation.x=fill.rotation.x=-Math.PI/2;fill.position.y=.02;g.add(base,fill);
  const at=k===0?P.clone():p.clone();if(k===2){at.x+=Math.sin(ang)*len/2;at.z+=Math.cos(ang)*len/2;g.rotation.y=ang}
- g.position.set(at.x,.08,at.z);scene.add(g);m.face=ang;m.root.rotation.y=ang;m.frozen=dur;m.next=rnd(5,9);
+ g.position.set(at.x,.08,at.z);scene.add(g);m.face=ang;m.root.rotation.y=ang;m.frozen=dur;m.next=rnd(15,24);
  if(m.m){const c=m.m.clips[k===1?'Use_Item':'Throw'];if(c){m.m.mixer.stopAllAction();c.reset().play();c.timeScale=c.getClip().duration/dur;m.m.now=c}}
  tells.push({m,k,g,fill,at,ang,r,len,t:0,dur,z:zone})}
 function strike(o){const p=o.m.root.position,dx=P.x-o.at.x,dz=P.z-o.at.z;
@@ -539,7 +540,7 @@ function strike(o){const p=o.m.root.position,dx=P.x-o.at.x,dz=P.z-o.at.z;
 let last2=performance.now();
 (function danger(now){requestAnimationFrame(danger);const dt=Math.min((now-last2)/1000||0,.05);last2=now;if(paused)return;
  for(const m of mobs){if(m.skel%3===1&&m.m&&!m.big){m.big=1;m.m.model.scale.setScalar(1.35)}
-  const d=m.root.position.distanceTo(P);if(zone&&d<9&&!(m.frozen>0)&&(m.next-=dt)<0&&tells.length<3&&clear(m.root.position.x,m.root.position.z,P.x,P.z))telegraph(m)}
+  const d=m.root.position.distanceTo(P);if(zone&&d<9&&!(m.frozen>0)&&(m.next-=dt)<0&&tells.length<1&&clear(m.root.position.x,m.root.position.z,P.x,P.z))telegraph(m)}
  for(let i=tells.length-1;i>=0;i--){const o=tells[i];o.t+=dt;const alive=mobs.includes(o.m)&&o.z===zone,q=Math.min(1,o.t/o.dur);
   if(o.k===2)o.fill.scale.y=q;else o.fill.scale.setScalar(q);if(alive&&o.m.m)o.m.m.mixer.update(dt);
   if(!alive||q===1){if(alive)strike(o);scene.remove(o.g);tells.splice(i,1)}}})(last2);
@@ -696,7 +697,7 @@ const PASS={dmg:['💥','+3% all damage'],crit:['🎯','+2% critical chance'],cr
 const SHAPE=[[0,0,3,'s'],[0,1,3,'d'],[0,2,3,'s'],[1,0,3,'s'],[1,2,3,'s'],[2,1,2,'c',1],[2,0,3,'s'],[3,0,2,'s'],[3,2,2,'s'],[4,1,3,'d',5],[5,0,3,'s'],[5,2,3,'s'],[6,1,1,'x',9]];
 const tree=()=>TREES[classes.indexOf(C)],blank=()=>[0,1,2].map(()=>SHAPE.map(()=>0)),spent=i=>sk[i].reduce((a,b)=>a+b,0);
 sk=blank();
-const kindAt=(t,n)=>t[2].split(',')[SHAPE.slice(0,n).filter(x=>x[3]==='s').length];
+const kindAt=(t,n)=>t[2].split(',')[SHAPE.slice(0,n).filter(x=>x[3]==='s').length%8];
 const stat=s=>tree().reduce((sum,t,i)=>sum+SHAPE.reduce((a,x,n)=>a+(x[3]==='s'&&kindAt(t,n)===s?sk[i][n]:0),0),0);
 function applySkills(){rank=[0,.6*stat('hp'),stat('haste')/3]}
 const oldCrit=critChance;critChance=()=>Math.min(.75,oldCrit()+.02*stat('crit'));
@@ -928,6 +929,158 @@ document.head.insertAdjacentHTML('beforeend','<style>body.hub::after{opacity:.12
 function sunny(){document.body.classList.toggle('hub',!zone);torch.distance=zone?15:.1;sun.intensity=zone?.22:.55;sun.color.set(zone?0x8fa4d8:0xfff0c8);
  if(!zone){scene.background.set(0x9fdcff);scene.fog.color.set(0x9fdcff);hemi.color.set(0xffffff);hemi.groundColor.set(0x88aa66);hemi.intensity=.95}}
 const sunTravel=travel;travel=function(z){sunTravel(z);sunny();if(!z)sow()};sunny();sow();
+</script>
+<style>
+body::after{background:radial-gradient(ellipse,transparent 45%,rgba(0,0,0,.75) 100%)}
+#hud{font:13px system-ui,sans-serif}
+#hud button,#more{font:600 13px system-ui,sans-serif;background:rgba(24,18,14,.85);border:1px solid #6b5636;border-radius:8px;padding:8px 11px;margin:6px 4px 0 0;min-height:40px}
+#hud>button:not(#ww):not(#more){display:none}
+#hud.open>button{display:inline-block}
+.bar{max-width:220px;border-radius:5px;overflow:hidden}
+#pad{position:fixed;z-index:2;left:18px;bottom:calc(150px + env(safe-area-inset-bottom,0px));width:110px;height:110px;border-radius:50%;border:2px solid #8a7048;background:rgba(0,0,0,.35);touch-action:none;display:none}
+#pad i{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#c9a96a}
+#acts{position:fixed;z-index:2;right:12px;bottom:calc(150px + env(safe-area-inset-bottom,0px));display:none;grid-template-columns:repeat(2,60px);gap:8px}
+#acts button,#binds button{font:600 12px system-ui;background:rgba(40,26,18,.9);color:#e8dcc0;border:1px solid #8a7048;border-radius:10px}
+#acts button{height:60px;touch-action:none}
+.touch #pad,.touch #acts{display:grid}.touch #pad{display:block}
+#binds{position:fixed;inset:0;z-index:10;background:rgba(5,4,7,.94);overflow:auto;padding:24px;display:none;font:14px system-ui}
+#binds button{display:flex;justify-content:space-between;width:min(320px,100%);margin:6px auto;padding:11px}
+</style>
+<div id="pad"><i></i></div><div id="acts"></div><div id="binds"></div>
+<script>
+{
+const zoom=()=>{cam.fov=innerWidth<innerHeight?52:41;cam.updateProjectionMatrix()};
+addEventListener('resize',zoom);zoom();
+const hud=$('hud');[...hud.childNodes].forEach(n=>{if(n.nodeType===3)n.remove()});
+const send=(type,code,repeat)=>document.body.dispatchEvent(new KeyboardEvent(type,{code,repeat,bubbles:true,cancelable:true}));
+const ACT=[['Move up','KeyW'],['Move left','KeyA'],['Move down','KeyS'],['Move right','KeyD'],['Attack','Space'],['Ability 1','Digit1'],['Ability 2','Digit2'],['Ability 3','Digit3'],['Ability 4','Digit4'],['Gather','KeyE'],['Eat','KeyF'],['Potion 1','KeyQ'],['Potion 2','KeyR'],['Potion 3','KeyX'],['Pack','KeyG'],['Inventory','KeyI'],['Skills','KeyK'],['Character','KeyC'],['Hub portal','KeyT']];
+let bind={},wait=null,was=false;
+try{bind=JSON.parse(localStorage.getItem('barrowKeys'))||{}}catch(e){}
+const key=c=>bind[c]||c,box=$('binds');
+const draw=()=>{box.innerHTML='<button data-x="close">Done</button>'+ACT.map(([n,c])=>`<button data-c="${c}"><span>${n}</span><b>${wait===c?'Press a key…':key(c).replace(/Key|Digit/,'')}</b></button>`).join('')+'<button data-x="reset">Reset to defaults</button>'};
+const store=()=>{try{localStorage.setItem('barrowKeys',JSON.stringify(bind))}catch(e){}};
+box.onclick=e=>{const b=e.target.closest('button');if(!b)return;b.blur();
+ if(b.dataset.x==='close'){box.style.display='none';wait=null;paused=was;return}
+ if(b.dataset.x){bind={};wait=null;store()}else wait=b.dataset.c;draw()};
+for(const type of ['keydown','keyup'])addEventListener(type,e=>{
+ if(!e.isTrusted)return;
+ const stop=()=>{e.preventDefault();e.stopImmediatePropagation()};
+ if(box.style.display==='block'){stop();
+  if(type==='keydown'&&wait){if(e.code!=='Escape'){const other=ACT.find(a=>key(a[1])===e.code);if(other)bind[other[1]]=key(wait);bind[wait]=e.code;store()}wait=null;draw()}return}
+ const hit=ACT.find(a=>key(a[1])===e.code),moved=ACT.some(a=>a[1]===e.code);
+ if(hit&&hit[1]!==e.code){stop();send(type,hit[1],e.repeat)}else if(!hit&&moved)stop();
+},true);
+const add=(label,id,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=label;b.onclick=fn;return b};
+hud.append(add('Controls','keys',()=>{was=paused;paused=true;draw();box.style.display='block'}));
+$('ww').after(add('☰ Menu','more',()=>hud.classList.toggle('open')));
+// touch
+const touch=()=>document.body.classList.add('touch');
+if(matchMedia('(pointer:coarse)').matches)touch();
+const pad=$('pad'),nub=pad.firstChild;let id=null;
+const set=(x,y)=>{keys.KeyD=x>18;keys.KeyA=x<-18;keys.KeyS=y>18;keys.KeyW=y<-18;const k=Math.min(1,40/(Math.hypot(x,y)||1));nub.style.transform=`translate(${x*k}px,${y*k}px)`};
+const move=e=>{if(e.pointerId!==id)return;const r=pad.getBoundingClientRect();set(e.clientX-r.left-55,e.clientY-r.top-55)};
+pad.onpointerdown=e=>{id=e.pointerId;pad.setPointerCapture(id);move(e)};pad.onpointermove=move;
+pad.onpointerup=pad.onpointercancel=e=>{if(e.pointerId===id){id=null;set(0,0)}};
+}
+</script>
+<script>
+{
+let goal=null;
+const near=(list,pos,r)=>list.reduce((best,o)=>{const d=Math.hypot(pos(o).x-pt.x,pos(o).z-pt.z);return d<r?(r=d,o):best},null);
+R.domElement.addEventListener('pointerdown',e=>{goal=null;if(paused||!zone&&!nodes.length)return;point(e);ray.setFromCamera(ndc,cam);if(!ray.ray.intersectPlane(ground,pt))return;
+ const m=target||near(mobs,o=>o.root.position,1.8);if(m){target=m;return}
+ const n=near(nodes.filter(o=>o.wait<=0),o=>o.g.position,1.6);if(n){goal=n;held=false;path=route(n.g.position.x,n.g.position.z)}});
+(function auto(){requestAnimationFrame(auto);if(paused)return;
+ if(target&&!mobs.includes(target))target=null;
+ if(goal){if(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)goal=null;else if(nearN===goal){gather();goal=null}return}
+ if(!target&&!held&&!path.length&&!work&&!(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)){const P0=P;target=mobs.find(m=>m.root.position.distanceTo(P0)<2.5&&clear(m.root.position.x,m.root.position.z,P.x,P.z))||null}
+})();
+}
+</script>
+<style>
+#globes{display:flex;justify-content:space-between;max-width:420px;margin-bottom:4px}
+.globe{position:relative;width:76px;height:76px;border-radius:50%;overflow:hidden;background:#140c0a;border:3px solid #8a7048}
+.globe i{position:absolute;left:0;right:0;bottom:0;height:100%;transition:height .25s}
+.globe::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.4),transparent 38%);box-shadow:inset 0 -8px 16px rgba(0,0,0,.55)}
+#pad{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
+#lvlup{position:fixed;z-index:4;left:0;right:0;top:30%;text-align:center;pointer-events:none;font:bold 46px Georgia,serif;color:#ffe45c;text-shadow:0 0 8px #ffd000,0 0 24px #ffb300,0 0 48px #ff9500;opacity:0}
+#lvlup.on{animation:lvl 2.4s ease-out}
+@keyframes lvl{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.15)}30%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+</style>
+<div id="lvlup" role="status"></div>
+<script>
+{
+$('hud').insertAdjacentHTML('afterbegin','<div id="globes"><div class="globe" aria-label="Health"><i style="background:#b0261c"></i></div><div class="globe" aria-label="Mana"><i style="background:#2f62d0"></i></div></div>');
+const fill=[...document.querySelectorAll('.globe i')],src=[$('hp'),$('mana')];
+src.forEach((bar,n)=>{if(!bar)return;bar.parentNode.style.display='none';const sync=()=>fill[n].style.height=bar.style.width||'100%';new MutationObserver(sync).observe(bar,{attributes:true});sync()});
+const oldGain=gain;gain=function(){const before=lvl;oldGain.apply(this,arguments);if(lvl>before){const e=$('lvlup');e.textContent='Level Up!';e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}};
+}
+</script>
+<style>
+#face{position:fixed;z-index:6;left:10px;top:calc(8px + env(safe-area-inset-top,0px));width:68px;height:68px;margin:0;padding:0;border:3px solid #c9a96a;border-radius:50%;overflow:hidden;background:#241a14}
+#face canvas{width:100%;height:100%;pointer-events:none}
+#menu{position:fixed;z-index:6;left:10px;top:calc(84px + env(safe-area-inset-top,0px));max-height:60%;overflow:auto;display:none;background:rgba(18,13,10,.95);border:1px solid #8a7048;border-radius:10px;padding:6px}
+#menu button{display:block;width:190px;margin:4px 0;text-align:left}
+#log{padding-left:76px}
+#hud>button#more,#hud.open>button:not(#ww){display:none}
+#globes{max-width:none}
+#pad{left:50%;transform:translateX(-50%)}
+</style>
+<button id="face" aria-label="Character menu"><canvas width="128" height="128"></canvas></button><div id="menu"></div>
+<script>
+{
+const menu=$('menu'),face=$('face');
+face.onclick=()=>{if(menu.style.display==='block'){menu.style.display='none';return}
+ menu.innerHTML='';
+ for(const orig of $('hud').querySelectorAll(':scope>button')){if(orig.id==='ww'||orig.id==='more'||orig.style.display==='none')continue;
+  const b=document.createElement('button');b.textContent=orig.textContent;b.onclick=()=>{menu.style.display='none';orig.click()};menu.append(b)}
+ menu.style.display='block'};
+R.domElement.addEventListener('pointerdown',()=>menu.style.display='none');
+let shown=null;
+setInterval(()=>{
+ $('pad').style.bottom=$('hud').offsetHeight+8+'px';
+ if(!hero.m||hero.m===shown)return;shown=hero.m;
+ try{const r=new T.WebGLRenderer({alpha:true,antialias:true});r.setSize(128,128);
+  const sc=new T.Scene(),ca=new T.PerspectiveCamera(30,1,.1,20);ca.position.set(0,1.7,3.2);ca.lookAt(0,1.6,0);
+  sc.add(new T.HemisphereLight(0xfff0d0,0x302820,1.2),T.SkeletonUtils.clone(hero.m.model));r.render(sc,ca);
+  const g=face.firstChild.getContext('2d');g.clearRect(0,0,128,128);g.drawImage(r.domElement,0,0,128,128);r.dispose();r.forceContextLoss()}catch(e){}
+},500);
+}
+</script>
+<style>
+#tpop{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);padding:16px}
+#tpop>div{width:min(340px,100%);max-height:90%;overflow:auto;background:#171110;border:2px solid #c9a96a;border-radius:12px;padding:16px;font:14px system-ui;text-align:left}
+#tpop table{width:100%;margin:10px 0}#tpop td{padding:2px 0;text-align:left}#tpop td+td{text-align:right}#tpop em{color:#7ee06a;font-style:normal}
+</style>
+<script>
+{
+const WHY={dmg:'Every hit and ability hits harder.',crit:'More of your hits land as critical strikes.',critdmg:'Critical strikes hurt more.',hp:'Raises your maximum health.',armor:'You take less damage from enemies.',haste:'Abilities come back sooner.',leech:'Each kill heals you.',summon:'Your summoned creatures and turrets hit harder.',mana:'A bigger mana globe that refills faster.',speed:'You move faster.'};
+const pct=v=>Math.round(v*100)+'%';
+function snap(){
+ const list=tree(),all=list.findIndex(t=>!t[1].length),out={
+  'Max health':Math.round(maxHp()),'Max mana':Math.round(maxMana()),'Mana per second':regen().toFixed(1),
+  'Critical chance':pct(critChance()),'Critical damage':pct(critMult()),
+  'All damage bonus':'+'+pct(.03*stat('dmg')+(all<0?0:.04*(sk[all][1]+sk[all][5]+sk[all][9])+.2*sk[all][12])),
+  'Damage reduction':pct(.03*stat('armor')),'Cooldown reduction':pct(stat('haste')*.04),
+  'Heal per kill':pct(.02*stat('leech')),'Summon damage':'+'+pct(.1*stat('summon')),'Move speed':'+'+pct(.03*stat('speed'))};
+ kit().forEach((a,i)=>{const t=list.findIndex(x=>x[1].includes(a[0]));if(t<0)return;const cap=sk[t][12];
+  out[a[0]+' damage']='+'+pct(.1*(sk[t][1]+sk[t][9]));
+  out[a[0]+' cooldown']=(a[1]*(1-.12*rank[2])*(1-.15*sk[t][5])*(cap?.5:1)).toFixed(1)+'s';
+  out[a[0]+' mana cost']=Math.round(cost(i)*(cap?.5:1))});
+ return out}
+const drawTree=talents;
+talents=function(box){drawTree(box);if(!pick)return;
+ const[t,n]=pick.split('_').map(Number),f=info(t,n),r=sk[t][n],type=SHAPE[n][3];
+ const why=type==='s'?WHY[kindAt(tree()[t],n)]:type==='d'?'Adds damage to this path.':type==='c'?'Lets you use these abilities more often.':'The final, most powerful talent of this path.';
+ let rows='';
+ if(r<f.max){const before=snap(),health=hp;sk[t][n]++;applySkills();calc();const after=snap();sk[t][n]--;applySkills();calc();hp=health;
+  rows=Object.keys(after).filter(k=>after[k]!==before[k]).map(k=>`<tr><td>${k}</td><td>${before[k]} → <em>${after[k]}</em></td></tr>`).join('')}
+ const block=r===f.max?'Fully learned':f.why||(!points?'No talent points left':'');
+ box.insertAdjacentHTML('beforeend',`<div id="tpop" role="dialog"><div><b style="font-size:18px">${f.icon} ${f.name}</b><br>Rank ${r} of ${f.max}<p>${why}<br>${f.text}</p>${rows?'<b>Next rank changes</b><table>'+rows+'</table>':''}<p style="color:#ff9a7a">${block}</p>${block?'':'<button id="tyes">Learn (1 point)</button> '}<button id="tno">Close</button></div></div>`);
+ $('tno').onclick=e=>{e.stopPropagation();pick='';show('skill')};
+ if($('tyes'))$('tyes').onclick=e=>{e.stopPropagation();sk[t][n]++;points--;applySkills();calc();save();show('skill')};
+};
+}
 </script>
 </body>
 </html>
