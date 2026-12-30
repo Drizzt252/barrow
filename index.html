@@ -1902,5 +1902,144 @@ const before=load;load=function(){before();const s=X.sp;if(!s||!readSave())retur
  P.set(gem.position.x,0,gem.position.z);path=[];target=null;held=false;cam.position.set(P.x+13,19,P.z+13)};
 })();
 </script>
+
+<script>
+// BARROW SYSTEMS OVERHAUL — inventory actions, salvage, and controlled respawns.
+(()=>{
+  const BARROW={materials:{Scrap:0,Iron:0,Essence:0},respawnAt:0,respawnDelay:45000,respawnNotice:false,traveling:false};
+  window.BARROW_SYSTEMS=BARROW;
+
+  // Prevent the main loop from instantly repopulating an empty zone every frame.
+  const spawnOriginal=spawn;
+  spawn=function(){
+    const now=Date.now();
+    if(!BARROW.traveling && zone>0 && now<BARROW.respawnAt) return;
+    spawnOriginal();
+    if(!BARROW.traveling && zone>0){
+      BARROW.respawnAt=0; BARROW.respawnNotice=false;
+      // Boss encounters return on their own longer cycle in the Barrow.
+      if(zone===1 && typeof addBoss==='function'){
+        if(!mobs.some(m=>m.boss==='The Grave Warden'||m.boss==='The Bone King')){
+          addBoss('The Grave Warden',29,21,900);
+          addBoss('The Bone King',24,31,1800);
+        }
+      }
+    }
+  };
+  const travelOriginal=travel;
+  travel=function(z){
+    BARROW.traveling=true;
+    try { travelOriginal(z); }
+    finally { BARROW.traveling=false; }
+    BARROW.respawnAt=0; BARROW.respawnNotice=false;
+  };
+
+  const hurtOriginal=hurt;
+  hurt=function(m,n){
+    const before=mobs.length;
+    hurtOriginal(m,n);
+    if(before>0 && mobs.length===0 && zone>0){
+      BARROW.respawnAt=Date.now()+BARROW.respawnDelay;
+      BARROW.respawnNotice=false;
+    }
+  };
+
+  // Item actions. Ground drops reuse the game's existing pickup collection.
+  function itemValue(it){return Math.max(1,Number(it&&it.b)||1)}
+  function salvage(it){
+    const v=itemValue(it),tier=String(it.col||'').toLowerCase();
+    BARROW.materials.Scrap+=Math.max(1,Math.floor(v/3));
+    BARROW.materials.Iron+=tier.includes('ff9b2f')?2:tier.includes('5b8cff')?1:0;
+    BARROW.materials.Essence+=tier.includes('d05bff')?1:0;
+    say('Salvaged '+it.name+'. Materials recovered.');
+  }
+  function dropItem(it){
+    const m=new T.Mesh(new T.OctahedronGeometry(.28),new T.MeshBasicMaterial({color:parseInt((it.col||'#aaaaaa').replace('#',''),16)||0xaaaaaa}));
+    m.position.set(P.x,.5,P.z);scene.add(m);
+    drops.push({m,it,t:[it.name||'Dropped item',0xaaaaaa,0,0],bonus:itemValue(it),name:it.name||'Dropped item'});
+    say('Dropped '+(it.name||'item'));
+  }
+  function removeSelected(mode){
+    if(typeof picked!=='number'||picked<0||!bag[picked]){say('Select an item first.');return}
+    const it=bag[picked];
+    if(mode==='salvage')salvage(it);else dropItem(it);
+    bag.splice(picked,1);picked=-1;show('inv');
+  }
+
+  const priorShow=show;
+  show=function(v){
+    priorShow(v);
+    if(v!=='inv')return;
+    const box=$('screen').firstElementChild;if(!box)return;
+    const action=document.createElement('div');
+    action.className='barrow-item-actions';
+    action.innerHTML='<div class="barrow-materials"><b>Salvage materials</b><span id="barrow-mats"></span></div><button data-a="barrow-salvage">Break down at Blacksmith</button><button data-a="barrow-drop">Drop item</button><p class="barrow-hint">Choose an item in your bag first. Equipped gear cannot be destroyed accidentally.</p>';
+    const target=box.querySelector('.tip')||box.querySelector('.grid.bag');
+    if(target)target.insertAdjacentElement('afterend',action);
+    const mats=action.querySelector('#barrow-mats');
+    mats.textContent=Object.entries(BARROW.materials).map(([k,n])=>k+': '+n).join('  •  ');
+    const salvage=action.querySelector('[data-a="barrow-salvage"]'),drop=action.querySelector('[data-a="barrow-drop"]');
+    salvage.disabled=picked<0||!bag[picked];drop.disabled=picked<0||!bag[picked];
+  };
+
+  document.addEventListener('click',e=>{
+    const a=e.target&&e.target.dataset&&e.target.dataset.a;
+    if(a==='barrow-salvage'||a==='barrow-drop'){
+      e.preventDefault();e.stopImmediatePropagation();
+      removeSelected(a==='barrow-salvage'?'salvage':'drop');
+    }
+  },true);
+
+  // Clear timer is tied to the current zone; do not repeatedly announce it.
+  let timerLast=0;
+  (function respawnClock(){
+    requestAnimationFrame(respawnClock);
+    if(!started||paused||!zone||!BARROW.respawnAt)return;
+    const left=Math.max(0,BARROW.respawnAt-Date.now());
+    if(left>0){
+      const sec=Math.ceil(left/1000);
+      if(sec!==timerLast){timerLast=sec;$('loot').textContent='Area respawn in '+sec+'s';}
+    }else if(!BARROW.respawnNotice){
+      BARROW.respawnNotice=true;timerLast=0;
+      say('The creatures are returning…');
+      spawn();
+    }
+  })();
+
+  // Make gear silhouettes read as a coherent Diablo-inspired monochrome set.
+  const silhouette={
+    Helmet:'M4 19V12a8 8 0 0 1 16 0v7h-5v-6h-2v5h-2v-5H9v6z',
+    Chest:'M7 3l5 3 5-3 5 5-3 4v9H5v-9L2 8z',
+    Weapon:'M19 2h3v3L10 17l-3-3zM5 13l6 6-2 1-2-1-3 3-2-2 3-3-1-2z',
+    'Off Hand':'M12 2l9 3v7c0 5-4 8-9 10-5-2-9-5-9-10V5z',
+    Legs:'M6 3h12l1 18h-5l-2-11-2 11H5z',
+    Boots:'M8 3h6v11l7 3v4H8z',
+    Gloves:'M7 21v-6l-4-4 2-2 3 3V4h2v6h1V3h2v7h1V4h2v7h1V7h2v10l-2 4z',
+    Cape:'M8 3h8l5 18-5-2-4 3-4-3-5 2z',
+    Amulet:'M5 2l7 11 7-11h-2l-5 8-5-8zM12 13l4 4-4 5-4-5z',
+    Ring:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4a5 5 0 1 1 0 10 5 5 0 0 1 0-10z'
+  };
+  for(const k of Object.keys(silhouette)){
+    const color='#b6aa91';
+    ICON[k]=`<svg viewBox="0 0 24 24" width="30" height="30" fill="${color}" stroke="#30271c" stroke-width="1.25" style="display:block;margin:auto"><path d="${silhouette[k]}"/></svg>`;
+  }
+  ICON['Ring 2']=ICON.Ring;
+
+  const style=document.createElement('style');
+  style.textContent=`
+    #screen>div.inv{max-height:88vh;overflow-y:auto;border:1px solid #78613c;box-shadow:0 18px 70px #000e}
+    #screen .slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:5px;background:linear-gradient(145deg,#242018,#100e0b);box-shadow:inset 0 0 12px #000}
+    #screen .slot i{height:32px;display:flex;align-items:center;justify-content:center}
+    #screen .slot svg{filter:drop-shadow(0 2px 2px #000)}
+    .barrow-item-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:10px;padding:10px;border:1px solid #665237;background:#100e0bd9}
+    .barrow-item-actions .barrow-materials{width:100%;display:flex;justify-content:space-between;gap:8px;color:#cdbb91;font-size:12px}
+    .barrow-item-actions button{flex:1;min-width:125px}
+    .barrow-item-actions button:disabled{opacity:.35}
+    .barrow-hint{width:100%;font-size:11px;color:#a69a82;margin:0}
+  `;
+  document.head.appendChild(style);
+})();
+</script>
+
 </body>
 </html>
